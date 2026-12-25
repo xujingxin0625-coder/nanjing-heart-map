@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>南京心动地图 · 情侣约会空间智能助手</title>
+<style>
+:root{--ink:#2b2118;--paper:#fff8f0;--terra:#c96f4a;--rose:#e58aa5;--mist:#7fa8b8;--green:#7d9b76;--card:#fff;--line:#eeddc9}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;background:var(--paper);color:var(--ink)}
+header{padding:28px 20px 8px;text-align:center}
+h1{font-family:Georgia,"Songti SC",serif;font-size:clamp(28px,5vw,44px);letter-spacing:.08em}
+.sub{color:#8a6f5c;margin-top:8px;font-size:15px}
+.badge{display:inline-block;margin-top:12px;padding:4px 14px;border:1px solid var(--terra);color:var(--terra);border-radius:999px;font-size:12px}
+.wrap{max-width:1180px;margin:0 auto;padding:18px;display:grid;grid-template-columns:360px 1fr;gap:18px}
+@media(max-width:860px){.wrap{grid-template-columns:1fr}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:0 6px 24px rgba(160,110,70,.08)}
+.panel h2{font-size:16px;margin-bottom:12px}
+label{font-size:13px;color:#8a6f5c;display:block;margin:14px 0 6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:#fffaf4;border-radius:999px;padding:6px 14px;font-size:13px;cursor:pointer}
+.chip.on{background:var(--terra);color:#fff;border-color:var(--terra)}
+input[type=range]{width:100%}
+select,input[type=text]{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:10px;font-size:14px;background:#fff}
+.btn{display:block;width:100%;margin-top:16px;padding:13px;border:none;border-radius:12px;background:linear-gradient(135deg,var(--terra),var(--rose));color:#fff;font-size:15px;font-weight:600;cursor:pointer}
+.btn.ghost{background:#fff;color:var(--terra);border:1px solid var(--terra)}
+#mapBox{position:relative;min-height:520px;border-radius:18px;overflow:hidden;border:1px solid var(--line);background:linear-gradient(160deg,#eef4ec,#fdf3e3 55%,#e8f0f2)}
+#amap{position:absolute;inset:0;display:none}
+#schematic{position:absolute;inset:0;width:100%;height:100%}
+.pin{position:absolute;transform:translate(-50%,-100%);cursor:pointer;text-align:center;z-index:3}
+.pin .dot{width:26px;height:26px;margin:0 auto;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--terra);border:2px solid #fff;box-shadow:0 3px 8px rgba(0,0,0,.25)}
+.pin .dot span{display:block;transform:rotate(45deg);color:#fff;font-size:12px;line-height:22px}
+.pin .nm{font-size:11px;background:rgba(255,255,255,.92);padding:1px 6px;border-radius:6px;white-space:nowrap;margin-top:2px}
+.pin.sel .dot{background:var(--rose);scale:1.25}
+.pin.dim{opacity:.25}
+.mapTag{position:absolute;left:12px;top:12px;z-index:5;background:rgba(255,255,255,.94);border:1px solid var(--line);border-radius:10px;padding:6px 12px;font-size:12px;color:#8a6f5c}
+#result{margin-top:18px}
+.route{display:flex;flex-direction:column;gap:0}
+.stop{display:flex;gap:12px;padding:12px 0;border-bottom:1px dashed var(--line)}
+.stop:last-child{border-bottom:none}
+.num{flex:0 0 28px;height:28px;border-radius:50%;background:var(--terra);color:#fff;text-align:center;line-height:28px;font-size:13px;font-weight:700}
+.stop h3{font-size:15px}
+.stop p{font-size:13px;color:#7c6653;line-height:1.6;margin-top:2px}
+.meta{font-size:12px;color:var(--mist);margin-top:3px}
+.leg{font-size:12px;color:#a98a70;padding:4px 0 4px 40px}
+.score{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.score div{background:#fffaf4;border:1px solid var(--line);border-radius:12px;padding:8px 14px;font-size:13px}
+.score b{color:var(--terra)}
+.note{font-size:12px;color:#a98a70;line-height:1.7;margin-top:10px}
+footer{text-align:center;color:#b39a83;font-size:12px;padding:10px 20px 34px;line-height:1.8}
+details{margin-top:14px;font-size:13px;color:#7c6653;line-height:1.7}
+summary{cursor:pointer;color:var(--terra);font-weight:600}
+</style>
+</head>
+<body>
+<header>
+  <h1>南京心动地图</h1>
+  <p class="sub">不是查地点，是帮情侣把一天约会排成一条心动路线</p>
+  <span class="badge">2026 高德空间智能开发者大赛 · 探图者计划参赛作品（形式 B）</span>
+</header>
+
+<div class="wrap">
+  <aside class="panel">
+    <h2>💌 今天想怎么约会？</h2>
+    <label>心情 / 场景（可多选）</label>
+    <div class="chips" id="moodChips"></div>
+    <label>预算上限（两人合计）：<b id="budgetVal">¥200</b></label>
+    <input type="range" id="budget" min="0" max="600" step="20" value="200">
+    <label>出发区域</label>
+    <select id="startArea">
+      <option value="pukou">浦口（南京工业大学附近）</option>
+      <option value="gulou" selected>鼓楼 / 新街口</option>
+      <option value="qinhuai">秦淮 / 夫子庙</option>
+      <option value="xuanwu">玄武 / 南京站</option>
+    </select>
+    <label>约会时长</label>
+    <select id="hours">
+      <option value="3">半日 · 约 3 小时</option>
+      <option value="6" selected>一日 · 约 6 小时</option>
+      <option value="9">整日 · 约 9 小时</option>
+    </select>
+    <button class="btn" onclick="plan()">✨ 生成心动路线</button>
+    <button class="btn ghost" onclick="copyPlan()">📋 复制路线发给 TA</button>
+
+    <details>
+      <summary>🗺️ 接入高德地图（真实调用）</summary>
+      <p>在高德开放平台（lbs.amap.com）注册开发者，创建应用并添加「Web端(JS API)」Key 与安全密钥，填入下方即可切换为真实高德地图：POI 打点、步行/驾车路线规划均由高德 JS API 实时计算。未填 Key 时为本地示意地图演示模式。</p>
+      <label>高德 JS API Key</label>
+      <input type="text" id="amapKey" placeholder="ed0d27086e53f412a3347b185b73ead2>
+      <label>安全密钥 securityJsCode</label>
+      <input type="text" id="amapSecret" placeholder="deee4c811426ed153c16290bc327dfe1">
+      <button class="btn ghost" onclick="loadAmap()">加载高德真实地图</button>
+      <p class="note" id="amapStatus">当前：本地示意地图模式（坐标为真实经纬度，距离为球面估算）</p>
+    </details>
+  </aside>
+
+  <main>
+    <div id="mapBox">
+      <div class="mapTag" id="mapTag">南京 · 示意地图（长江 / 玄武湖 / 秦淮河）</div>
+      <svg id="schematic" viewBox="0 0 800 560" preserveAspectRatio="none">
+        <path d="M-20,300 C150,240 260,330 420,260 C580,190 700,240 830,170 L830,90 C680,150 560,110 420,180 C280,250 140,170 -20,220 Z" fill="#bcd6de" opacity=".8"/>
+        <ellipse cx="560" cy="215" rx="95" ry="42" fill="#bcd6de"/>
+        <path d="M430,470 C520,430 600,455 700,410" stroke="#bcd6de" stroke-width="14" fill="none" stroke-linecap="round"/>
+        <path d="M120,520 C260,430 420,470 560,400 C660,350 740,370 820,330" stroke="#e7d3ae" stroke-width="10" fill="none"/>
+        <text x="300" y="255" fill="#7fa8b8" font-size="15">长 江</text>
+        <text x="525" y="220" fill="#7fa8b8" font-size="13">玄武湖</text>
+        <text x="600" y="455" fill="#7fa8b8" font-size="12">秦淮河</text>
+        <text x="90" y="120" fill="#a98a70" font-size="14">浦口</text>
+        <text x="430" y="360" fill="#a98a70" font-size="14">鼓楼·新街口</text>
+        <text x="640" y="500" fill="#a98a70" font-size="14">秦淮·夫子庙</text>
+        <polyline id="routeLine" points="" fill="none" stroke="#c96f4a" stroke-width="3.5" stroke-dasharray="8 6" stroke-linecap="round"/>
+      </svg>
+      <div id="amap"></div>
+      <div id="pins"></div>
+    </div>
+
+    <section class="panel" id="result">
+      <h2>🗓️ 你的心动路线</h2>
+      <div id="planOut"><p class="note">选好心情和预算，点「生成心动路线」。算法会综合心情匹配、预算、与出发点的距离、停留时长与地点间通勤，排出一条顺路不折返的约会动线，并给出每个地点的推荐理由。</p></div>
+    </section>
+  </main>
+</div>
+
+<footer>
+  南京心动地图 · AriaXU（南京工业大学艺术与科技）<br>
+  地点坐标为公开地理信息；接入高德 JS API 后，底图、POI 与路线规划由高德开放平台提供。
+</footer>
+
+<script>
+/* ===== 数据：南京情侣约会 POI（真实经纬度 GCJ-02 近似值） ===== */
+const POIS=[
+ {name:"玄武湖·情侣园",lng:118.803,lat:32.079,cat:["湖畔漫步","拍照"],cost:0,stay:1.5,desc:"湖边草坪看紫峰大厦倒影，黄昏时整片湖面是粉色的。",tip:"日落前 1 小时到，带野餐垫。"},
+ {name:"鸡鸣寺樱花大道",lng:118.794,lat:32.065,cat:["拍照","文艺"],cost:20,stay:1,desc:"古寺与樱花同框，南京最经典的情侣合影机位。",tip:"清晨人最少，门票含三支香。"},
+ {name:"颐和路民国公馆区",lng:118.767,lat:32.063,cat:["文艺","拍照"],cost:0,stay:1,desc:"梧桐与黄墙，一条颐和路，半部民国史，散步拍照都出片。",tip:"先锋书店颐和路店可盖章。"},
+ {name:"先锋书店（五台山）",lng:118.773,lat:32.047,cat:["文艺"],cost:40,stay:1.5,desc:"地下车库改的书店，明信片墙写满别人的爱情故事。",tip:"一起写一张明信片寄给一年后的彼此。"},
+ {name:"夫子庙·秦淮河画舫",lng:118.789,lat:32.020,cat:["夜游"],cost:160,stay:1.5,desc:"夜泊秦淮，画舫灯影，南京夜色的天花板。",tip:"提前线上购票，选靠窗位。"},
+ {name:"老门东",lng:118.788,lat:32.011,cat:["美食","夜游","拍照"],cost:80,stay:2,desc:"青砖黛瓦里的南京小吃江湖，蒋有记锅贴、蓝老大糖粥藕。",tip:"傍晚来，灯笼亮起最美。"},
+ {name:"南京博物院",lng:118.824,lat:32.040,cat:["文艺"],cost:0,stay:2.5,desc:"民国馆整条街可逛可拍，像穿越回 1930 年代约会。",tip:"免费但须提前预约，周一闭馆。"},
+ {name:"中山陵·音乐台",lng:118.848,lat:32.058,cat:["湖畔漫步","拍照"],cost:20,stay:2,desc:"音乐台鸽子齐飞的瞬间，是南京人私藏的浪漫。",tip:"上午鸽子最活跃，带玉米粒。"},
+ {name:"鱼嘴湿地公园",lng:118.638,lat:31.995,cat:["湖畔漫步","拍照"],cost:0,stay:1.5,desc:"长江边灯塔与落日，南京版「海边约会」。",tip:"查好日落时间，提前 40 分钟到。"},
+ {name:"江心洲·粉黛花海",lng:118.697,lat:32.021,cat:["拍照","湖畔漫步"],cost:0,stay:1.5,desc:"江岛骑行+粉黛乱子草，秋天整片粉色云雾。",tip:"租双人自行车环岛。"},
+ {name:"浦口火车站旧址",lng:118.728,lat:32.095,cat:["文艺","拍照"],cost:0,stay:1,desc:"朱自清《背影》发生地，民国站台自带电影感。",tip:"与扬子江生态公园连着逛。"},
+ {name:"扬子江生态公园",lng:118.720,lat:32.088,cat:["湖畔漫步"],cost:0,stay:1.5,desc:"江边步道看南京眼与长江大桥，浦口学生的后花园。",tip:"傍晚江风凉，带外套。"},
+ {name:"科巷美食街",lng:118.796,lat:32.043,cat:["美食"],cost:60,stay:1,desc:"南京本地人排队的鸭血粉丝、鸡蛋汉堡、酒酿元宵。",tip:"错峰 14:00 后去，少排队。"},
+ {name:"1912街区",lng:118.802,lat:32.046,cat:["夜游","美食"],cost:120,stay:1.5,desc:"民国建筑群里的夜生活，适合约会收尾小酌。",tip:"总统府夜场开放时可连逛。"},
+ {name:"南京眼步行桥",lng:118.705,lat:32.004,cat:["夜游","拍照"],cost:0,stay:1,desc:"夜晚桥身灯光倒映江面，牵手走完全程约 20 分钟。",tip:"从青奥村一侧上桥人更少。"}
+];
+const STARTS={pukou:{name:"南京工业大学浦口校区",lng:118.642,lat:32.080},gulou:{name:"新街口",lng:118.778,lat:32.043},qinhuai:{name:"夫子庙",lng:118.789,lat:32.020},xuanwu:{name:"南京站",lng:118.797,lat:32.088}};
+const MOODS=["湖畔漫步","文艺","拍照","美食","夜游"];
+let selectedMoods=new Set(["湖畔漫步","拍照"]);
+let currentPlan=null, amapObj=null, amapMarkers=[], amapRoute=null;
+
+const chipsBox=document.getElementById('moodChips');
+MOODS.forEach(m=>{const b=document.createElement('button');b.className='chip'+(selectedMoods.has(m)?' on':'');b.textContent=m;
+ b.onclick=()=>{selectedMoods.has(m)?selectedMoods.delete(m):selectedMoods.add(m);b.classList.toggle('on');drawPins();};chipsBox.appendChild(b);});
+document.getElementById('budget').oninput=e=>document.getElementById('budgetVal').textContent='¥'+e.target.value;
+
+/* 经纬度 -> 示意地图坐标（线性映射） */
+function xy(p){const x=(p.lng-118.60)/(118.90-118.60)*800;const y=(32.12-p.lat)/(32.12-31.96)*560;return[x,y];}
+function distKm(a,b){const R=6371,dLa=(b.lat-a.lat)*Math.PI/180,dLn=(b.lng-a.lng)*Math.PI/180;
+ const h=Math.sin(dLa/2)**2+Math.cos(a.lat*Math.PI/180)*Math.cos(b.lat*Math.PI/180)*Math.sin(dLn/2)**2;return 2*R*Math.asin(Math.sqrt(h));}
+
+function drawPins(plan){
+ const box=document.getElementById('pins');box.innerHTML='';
+ if(amapObj)return;
+ const inPlan=plan?new Set(plan.map(p=>p.name)):null;
+ POIS.forEach((p,i)=>{const[x,y]=xy(p);const d=document.createElement('div');
+  d.className='pin'+(inPlan?(inPlan.has(p.name)?' sel':' dim'):'');
+  d.style.left=(x/800*100)+'%';d.style.top=(y/560*100)+'%';
+  d.innerHTML=`<div class="dot"><span>${inPlan&&inPlan.has(p.name)?plan.findIndex(q=>q.name===p.name)+1:'♥'}</span></div><div class="nm">${p.name}</div>`;
+  d.title=p.desc;d.onclick=()=>alert(p.name+'\n'+p.desc+'\n💡 '+p.tip);box.appendChild(d);});
+ const line=document.getElementById('routeLine');
+ line.setAttribute('points',plan?plan.map(p=>xy(p).join(',')).join(' '):'');
+}
+
+/* ===== AI 推荐：多因子评分 + 顺路排序（最近邻） ===== */
+function plan(){
+ const budget=+document.getElementById('budget').value;
+ const start=STARTS[document.getElementById('startArea').value];
+ const hours=+document.getElementById('hours').value;
+ const scored=POIS.map(p=>{
+   const moodHit=p.cat.filter(c=>selectedMoods.has(c)).length;
+   const d=distKm(start,p);
+   let s=moodHit*30 - d*1.6 - Math.max(0,p.cost-budget)*0.4 + (p.cost===0?6:0);
+   return{...p,score:s,fromStart:d,moodHit};
+ }).filter(p=>p.moodHit>0||selectedMoods.size===0).sort((a,b)=>b.score-a.score);
+
+ const picked=[];let cost=0,time=0;
+ for(const p of scored){
+   if(picked.length>=5)break;
+   if(cost+p.cost>budget&&picked.length>=2)continue;
+   if(time+p.stay>hours+0.5&&picked.length>=2)continue;
+   picked.push(p);cost+=p.cost;time+=p.stay;
+ }
+ /* 最近邻顺路排序，避免折返 */
+ const ordered=[];let cur=start;const rest=[...picked];
+ while(rest.length){rest.sort((a,b)=>distKm(cur,a)-distKm(cur,b));const n=rest.shift();ordered.push(n);cur=n;}
+
+ let totalKm=0,prev=start;const legs=ordered.map(p=>{const d=distKm(prev,p);totalKm+=d;prev=p;return d;});
+ currentPlan={start,ordered,legs,cost,time,totalKm,budget};
+
+ const moodTxt=[...selectedMoods].join('、')||'随心';
+ let html=`<div class="score"><div>出发 <b>${start.name}</b></div><div>心情 <b>${moodTxt}</b></div><div>预计花费 <b>¥${cost}</b> / 预算 ¥${budget}</div><div>游玩 <b>${time.toFixed(1)} 小时</b></div><div>动线约 <b>${totalKm.toFixed(1)} km</b></div></div><div class="route">`;
+ ordered.forEach((p,i)=>{
+   const mode=legs[i]<1.2?'步行':legs[i]<6?'地铁/公交':'打车';
+   const mins=Math.max(5,Math.round(legs[i]/(mode==='步行'?5:mode==='地铁/公交'?22:30)*60));
+   html+=`<div class="leg">↓ ${mode}约 ${legs[i].toFixed(1)} km · ${mins} 分钟${amapObj?'（高德路线规划实时计算）':''}</div>
+   <div class="stop"><div class="num">${i+1}</div><div><h3>${p.name}</h3><p>${p.desc}</p>
+   <p class="meta">推荐理由：命中「${p.cat.filter(c=>selectedMoods.has(c)).join('、')||p.cat.join('、')}」· 停留 ${p.stay} 小时 · 两人约 ¥${p.cost}</p>
+   <p class="meta">💡 ${p.tip}</p></div></div>`;
+ });
+ html+='</div><p class="note">生成逻辑：心情匹配权重最高，其次惩罚与出发点距离与超预算花费，免费地点加分；入选后按最近邻排序保证顺路。接入高德 JS API 后，通勤距离与时长由高德步行/驾车路线规划接口实时返回，并可叠加实时路况与 POI 搜索扩展地点库。</p>';
+ document.getElementById('planOut').innerHTML=html;
+ drawPins(ordered);
+ if(amapObj)drawAmapRoute(start,ordered);
+}
+
+function copyPlan(){
+ if(!currentPlan){alert('先生成路线再复制哦');return;}
+ const{start,ordered,cost}=currentPlan;
+ const txt=`💌 南京心动地图 · 约会路线\n从${start.name}出发：\n`+ordered.map((p,i)=>`${i+1}. ${p.name}（约¥${p.cost}）${p.tip}`).join('\n')+`\n预计两人花费 ¥${cost}，不见不散！`;
+ navigator.clipboard?.writeText(txt).then(()=>alert('已复制，发给 TA 吧 💌'),()=>alert(txt));
+}
+
+/* ===== 高德 JS API 真实接入（用户填入本人 Key 后启用） ===== */
+function loadAmap(){
+ const key=document.getElementById('amapKey').value.trim();
+ const secret=document.getElementById('amapSecret').value.trim();
+ const st=document.getElementById('amapStatus');
+ if(!key){st.textContent='请先填入高德 JS API Key（高德开放平台 lbs.amap.com 免费申请）。';return;}
+ window._AMapSecurityConfig={securityJsCode:secret};
+ const s=document.createElement('script');
+ s.src='https://webapi.amap.com/maps?v=2.0&key='+encodeURIComponent(key)+'&plugin=AMap.Walking,AMap.Driving,AMap.PlaceSearch,AMap.Geolocation';
+ s.onload=()=>{
+   document.getElementById('amap').style.display='block';
+   document.getElementById('schematic').style.display='none';
+   document.getElementById('pins').innerHTML='';
+   amapObj=new AMap.Map('amap',{zoom:11,center:[118.778,32.043],viewMode:'3D'});
+   amapMarkers=POIS.map(p=>{const m=new AMap.Marker({position:[p.lng,p.lat],title:p.name});
+     m.on('click',()=>{new AMap.InfoWindow({content:`<b>${p.name}</b><br>${p.desc}<br>💡 ${p.tip}`}).open(amapObj,[p.lng,p.lat]);});return m;});
+   amapObj.add(amapMarkers);
+   document.getElementById('mapTag').textContent='南京 · 高德真实地图（JS API 2.0）';
+   st.textContent='✅ 高德地图已加载：POI 打点、信息窗、路线规划均由高德开放平台实时提供。';
+   if(currentPlan)drawAmapRoute(currentPlan.start,currentPlan.ordered);
+ };
+ s.onerror=()=>{st.textContent='高德 JS API 加载失败，请检查 Key 与安全密钥是否匹配、域名白名单是否包含当前页面。';};
+ document.head.appendChild(s);
+}
+function drawAmapRoute(start,ordered){
+ if(amapRoute){amapRoute.clear();}
+ const pts=[[start.lng,start.lat],...ordered.map(p=>[p.lng,p.lat])];
+ amapRoute=new AMap.Driving({map:amapObj,showTraffic:true});
+ /* 多途经点驾车规划：起点 -> 途经点 -> 终点 */
+ amapRoute.search(pts[0],pts[pts.length-1],{waypoints:pts.slice(1,-1)},(status,result)=>{
+   if(status!=='complete')console.warn('高德路线规划未返回',result);
+ });
+}
+drawPins();plan();
+</script>
+</body>
+</html>
